@@ -120,6 +120,11 @@ class VoltAiExpertEngine {
       }
     }
 
+    final hzMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:hz|هرتز)').firstMatch(q);
+    if (hzMatch != null) {
+      mem['frequencyHz'] = double.tryParse(hzMatch.group(1)!);
+    }
+
     final kaMatch = RegExp(
             r'(\d+(?:\.\d+)?)\s*(?:ka|كيلو\s*أمبير|كيلو\s*امبير)')
         .firstMatch(q);
@@ -128,7 +133,8 @@ class VoltAiExpertEngine {
     }
 
     final ampMatch =
-        RegExp(r'(\d+(?:\.\d+)?)\s*(?:a|amp|أمبير|امبير)(?=\s|$|[,،.;])').firstMatch(q);
+        RegExp(r'(\d+(?:\.\d+)?)\s*(?:a|amp|أمبير|امبير)(?=\s|$|[,،.;])')
+            .firstMatch(q);
     if (ampMatch != null) {
       mem['currentA'] = double.tryParse(ampMatch.group(1)!);
     }
@@ -575,74 +581,64 @@ Based on session context parameters (**Power:** `${out.shaftPowerKw.toStringAsFi
     bool isAr,
     String standardCode,
   ) {
+    final is3Ph = mem['isThreePhase'] as bool? ?? true;
     final kva = (mem['ratedKva'] as num?)?.toDouble() ?? 1000.0;
     final v1 = (mem['primaryVoltageV'] as num?)?.toDouble() ?? 11000.0;
     final v2 = (mem['voltageV'] as num?)?.toDouble() ?? 400.0;
     final zPct = (mem['impedanceZ'] as num?)?.toDouble() ?? 5.0;
-    final loadKw = (mem['powerKw'] as num?)?.toDouble() ?? (kva * 0.68);
+    final rPct = math.min(1.0, zPct);
+    final loadKw = (mem['powerKw'] as num?)?.toDouble() ?? (kva * 0.65);
     final pf = (mem['powerFactor'] as num?)?.toDouble() ?? 0.85;
 
     final out = TransformerCalcEngine.calculate(
       TransformerCalcInput(
+        isThreePhase: is3Ph,
         ratedKva: kva,
         primaryVoltageV: v1,
         secondaryVoltageV: v2,
         impedancePercentZ: zPct,
+        resistancePercentR: rPct,
         actualLoadKw: loadKw,
         loadPowerFactor: pf,
       ),
+      standardCode: standardCode,
     );
 
+    final i1Str =
+        TransformerCalcEngine.roundTo(out.primaryCurrentA, 2).toStringAsFixed(2);
+    final i2Str = TransformerCalcEngine.roundTo(out.secondaryCurrentA, 1)
+        .toStringAsFixed(1);
+    final iscStr = TransformerCalcEngine.roundTo(out.secondaryShortCircuitKa, 2)
+        .toStringAsFixed(2);
+    final loadStr =
+        TransformerCalcEngine.roundTo(out.loadingPercent, 1).toStringAsFixed(1);
+    final vrStr = TransformerCalcEngine.roundTo(out.voltageRegulationPercent, 2)
+        .toStringAsFixed(2);
+    final xStr = TransformerCalcEngine.roundTo(out.reactancePercentX, 2)
+        .toStringAsFixed(2);
+
     final md = isAr
-        ? '''### 🏢 نتائج حساب المحول الكهربائي وتيار القصر (`IEC 60076`)
+        ? '''### 🏢 نتائج حساب المحول الكهربائي وتيار القصر (`IEC 60076 / IEC 60909`)
 
 | البيان الهندسي | القيمة المحسوبة | المعيار / المعادلة |
 | :--- | :--- | :--- |
-| **قدرة المحول القياسية (\$S_n\$)** | **`${out.ratedKva.toInt()} kVA`** | جهد `${v1.toInt()} V / ${v2.toInt()} V` |
-| **تيار الملف الابتدائي (\$I_1\$)** | **`${out.primaryCurrentA.toStringAsFixed(2)} A`** | \$I_1 = \\frac{S}{\\sqrt{3} \\times V_1}\$ |
-| **تيار الملف الثانوي المقنن (\$I_2\$)** | **`${out.secondaryCurrentA.toStringAsFixed(1)} A`** | \$I_2 = \\frac{S}{\\sqrt{3} \\times V_2}\$ |
-| **تيار القصر الثلاثي بالثانوي (\$I_{sc}\$)** | **`${out.secondaryShortCircuitKa.toStringAsFixed(2)} kA`** | \$I_{sc} = \\frac{I_2}{Z\\%}\$ عند \$Z = $zPct\\%\$ |
-| **قدرة القصر (\$S_{sc}\$)** | **`${out.shortCircuitMva.toStringAsFixed(2)} MVA`** | يجب اختيار القاطع الرئيسي بقدرة قطع \$I_{cu} > ${out.secondaryShortCircuitKa.ceil()} \\text{ kA}\$ |
-| **نسبة التحميل الحالية** | **`${out.loadingPercent.toStringAsFixed(1)} %`** | أقصى تحميل مستمر موصى به \$80\\%\$ (`${out.maxRecommendedContinuousKva.toInt()} kVA`) |
-| **تنظيم الجهد (\$VR\\%\$)** | **`${out.voltageRegulationPercent.toStringAsFixed(2)} %`** | عند معامل قدرة \$PF = $pf\$ |'''
-        : '''### 🏢 Transformer & Short-Circuit Analysis (`IEC 60076`)
+| **قدرة المحول القياسية (\$S_n\$)** | **`${out.ratedKva.toInt()} kVA`** | جهد `${v1.toInt()} V / ${v2.toInt()} V` (${is3Ph ? '3Φ' : '1Φ'}) |
+| **تيار الملف الابتدائي (\$I_1\$)** | **`$i1Str A`** | \$I_1 = \\frac{S}{\\sqrt{3} \\times V_1}\$ |
+| **تيار الملف الثانوي المقنن (\$I_2\$)** | **`$i2Str A`** | \$I_2 = \\frac{S}{\\sqrt{3} \\times V_2}\$ |
+| **تيار القصر الثلاثي بالثانوي (\$I_{sc}\$)** | **`$iscStr kA`** | عند \$Z = $zPct\\%\$، \$R = $rPct\\%\$، \$X = $xStr\\%\$ (شبكة ابتدائية لانهائية) |
+| **قدرة القصر (\$S_{sc}\$)** | **`${out.shortCircuitMva.toStringAsFixed(2)} MVA`** | اختر القاطع الرئيسي بقدرة قطع \$I_{cu} > ${out.secondaryShortCircuitKa.ceil()} \\text{ kA}\$ |
+| **نسبة التحميل الحالية** | **`$loadStr %`** | أقصى تحميل مستمر موصى به \$80\\%\$ (`${out.maxRecommendedContinuousKva.toInt()} kVA`) |
+| **تنظيم الجهد (\$VR\\%\$)** | **`$vrStr %`** | عند معامل قدرة \$PF = $pf\$ |'''
+        : '''### 🏢 Transformer & Short-Circuit Analysis (`IEC 60076 / IEC 60909`)
 
 | Parameter | Calculated Value | Formula / Reference |
 | :--- | :--- | :--- |
-| **Transformer Rating (\$S_n\$)** | **`${out.ratedKva.toInt()} kVA`** | `${v1.toInt()} V / ${v2.toInt()} V` |
-| **Primary Current (\$I_1\$)** | **`${out.primaryCurrentA.toStringAsFixed(2)} A`** | MV Side |
-| **Secondary Rated Current (\$I_2\$)** | **`${out.secondaryCurrentA.toStringAsFixed(1)} A`** | LV Side |
-| **Prospective Short-Circuit (\$I_{sc}\$)** | **`${out.secondaryShortCircuitKa.toStringAsFixed(2)} kA`** | At \$Z = $zPct\\%\$ |
-| **Loading Percentage** | **`${out.loadingPercent.toStringAsFixed(1)} %`** | Recommended continuous \$\\le 80\\%\$ |
-| **Voltage Regulation (\$VR\\%\$)** | **`${out.voltageRegulationPercent.toStringAsFixed(2)} %`** | At \$PF = $pf\$ |''';
-
-    final calcResult = CalculationResult(
-      isSuccess: true,
-      standardRef: 'IEC 60076',
-      metrics: [
-        OutputMetric(
-          symbol: 'I_2',
-          labelAr: 'تيار الثانوي المقنن',
-          labelEn: 'Secondary Current',
-          value: out.secondaryCurrentA,
-          unit: 'A',
-        ),
-        OutputMetric(
-          symbol: 'I_sc',
-          labelAr: 'تيار القصر بالثانوي',
-          labelEn: 'Short-Circuit Current',
-          value: out.secondaryShortCircuitKa,
-          unit: 'kA',
-        ),
-        OutputMetric(
-          symbol: 'Loading',
-          labelAr: 'نسبة التحميل',
-          labelEn: 'Loading %',
-          value: out.loadingPercent,
-          unit: '%',
-        ),
-      ],
-    );
+| **Transformer Rating (\$S_n\$)** | **`${out.ratedKva.toInt()} kVA`** | `${v1.toInt()} V / ${v2.toInt()} V` (${is3Ph ? '3Φ' : '1Φ'}) |
+| **Primary Current (\$I_1\$)** | **`$i1Str A`** | MV Side |
+| **Secondary Rated Current (\$I_2\$)** | **`$i2Str A`** | LV Side |
+| **Prospective Short-Circuit (\$I_{sc}\$)** | **`$iscStr kA`** | At \$Z = $zPct\\%\$, \$R = $rPct\\%\$, \$X = $xStr\\%\$ (Infinite Primary Bus) |
+| **Loading Percentage** | **`$loadStr %`** | Recommended continuous \$\\le 80\\%\$ |
+| **Voltage Regulation (\$VR\\%\$)** | **`$vrStr %`** | At \$PF = $pf\$ |''';
 
     mem['faultCurrentKa'] = out.secondaryShortCircuitKa;
 
@@ -651,21 +647,28 @@ Based on session context parameters (**Power:** `${out.shaftPowerKw.toStringAsFi
       electricalSubSkill: 'transformer_calc',
       isElectricalQuery: true,
       updatedContextMemory: mem,
-      deterministicResult: calcResult,
-      designClassificationAr:
-          out.loadingPercent <= 85 ? 'تحميل آمن للمحول' : 'تنبيه: تحميل مرتفع',
-      designClassificationEn:
-          out.loadingPercent <= 85 ? 'Safe Transformer Loading' : 'High Loading Alert',
+      deterministicResult: out.report,
+      designClassificationAr: !out.isAboveRecommendedContinuousLoad
+          ? 'تحميل آمن للمحول (≤ 80%)'
+          : (out.isOverloaded
+              ? 'تحذير حرج: تحميل زائد (> 100%)'
+              : 'تنبيه: يتجاوز حد التحميل المستمر (80%)'),
+      designClassificationEn: !out.isAboveRecommendedContinuousLoad
+          ? 'Safe Transformer Loading (≤ 80%)'
+          : (out.isOverloaded
+              ? 'Critical: Overloaded (> 100%)'
+              : 'Warning: Above 80% Continuous Margin'),
       citations: const [
         MessageSourceCitation(
           title: 'IEC 60076 Power Transformers',
           urlOrStandardCode: 'IEC 60076-1 / IEC 60909',
-          snippet: 'Short-circuit current and loading thermal limits for power transformers.',
+          snippet:
+              'Short-circuit current and loading thermal limits for power transformers.',
         ),
       ],
       markdownResponse: md,
       backendSystemAugmentation:
-          'DETERMINISTIC_ENGINE_OUTPUT: Transformer=${out.ratedKva}kVA, I1=${out.primaryCurrentA.toStringAsFixed(2)}A, I2=${out.secondaryCurrentA.toStringAsFixed(1)}A, Isc=${out.secondaryShortCircuitKa.toStringAsFixed(2)}kA, Loading=${out.loadingPercent.toStringAsFixed(1)}%.',
+          'DETERMINISTIC_ENGINE_OUTPUT: Transformer=${out.ratedKva}kVA, I1=${i1Str}A, I2=${i2Str}A, Isc=${iscStr}kA, Loading=$loadStr%, VR=$vrStr%, R=$rPct%, X=$xStr%, InfinitePrimaryBus=true.',
     );
   }
 
@@ -678,9 +681,12 @@ Based on session context parameters (**Power:** `${out.shaftPowerKw.toStringAsFi
     final pKw = (mem['powerKw'] as num?)?.toDouble() ?? 250.0;
     final pf1 = (mem['existingPf'] as num?)?.toDouble() ??
         (mem['powerFactor'] as num?)?.toDouble() ??
-        0.75;
-    final pf2 = (mem['targetPf'] as num?)?.toDouble() ?? 0.95;
+        0.74;
+    final rawPf2 = (mem['targetPf'] as num?)?.toDouble() ?? 0.95;
+    final pf2 = math.max(pf1, rawPf2);
     final v = (mem['voltageV'] as num?)?.toDouble() ?? 400.0;
+    final f = (mem['frequencyHz'] as num?)?.toDouble() ?? 50.0;
+    final is3Ph = mem['isThreePhase'] as bool? ?? true;
 
     final out = PowerFactorEngine.calculate(
       PowerFactorInput(
@@ -688,66 +694,55 @@ Based on session context parameters (**Power:** `${out.shaftPowerKw.toStringAsFi
         existingPf: pf1,
         targetPf: pf2,
         voltageV: v,
+        frequencyHz: f,
+        isThreePhase: is3Ph,
       ),
+      standardCode: standardCode,
     );
+
+    final qcStr = PowerFactorEngine.roundTo(out.requiredCapacitorKvar, 1)
+        .toStringAsFixed(1);
+    final i1Str =
+        PowerFactorEngine.roundTo(out.currentBeforeA, 1).toStringAsFixed(1);
+    final i2Str =
+        PowerFactorEngine.roundTo(out.currentAfterA, 1).toStringAsFixed(1);
+    final redStr = PowerFactorEngine.roundTo(out.currentReductionPercent, 1)
+        .toStringAsFixed(1);
+    final cTotalRound = out.totalEquivalentCapacitanceMicroFarads.round();
+    final cDeltaRound = out.deltaPerPhaseCapacitanceMicroFarads.round();
 
     final md = isAr
-        ? '''### ⚡ تصميم بنك المكثفات لتحسين معامل القدرة (`IEC 60831`)
+        ? '''### ⚡ تصميم بنك المكثفات لتحسين معامل القدرة (`IEC 60831-1`)
 
-لرفع معامل القدرة لحمل فعال **`${pKw.toStringAsFixed(1)} kW`** من **`$pf1`** إلى **`$pf2`** عند جهد **`${v.toInt()} V`**:
+لرفع معامل القدرة لحمل فعال **`${pKw.toStringAsFixed(1)} kW`** من **`$pf1`** إلى **`$pf2`** عند **`${v.toInt()} V / ${f.toInt()} Hz` (${is3Ph ? '3Φ' : '1Φ'})**:
 
-* **القدرة غير الفعالة المطلوبة حسابياً (\$Q_c\$):** **`${out.requiredCapacitorKvar.toStringAsFixed(2)} kVAR`**
+* **القدرة غير الفعالة المطلوبة حسابياً (\$Q_c\$):** **`$qcStr kVAR`**
   \$\$Q_c = P \\times (\\tan\\phi_1 - \\tan\\phi_2)\$\$
 * **سعة بنك المكثفات القياسي الموصى به:** **`${out.recommendedBankStandardKvar} kVAR`** (مقسم على `${out.recommendedStepsCount}` مراحل أوتوماتيكية).
-* **التيار المسحوب قبل التحسين:** `${out.currentBeforeA.toStringAsFixed(1)} A` \$\\longleftarrow\$ **بعد التحسين:** **`${out.currentAfterA.toStringAsFixed(1)} A`** (انخفاض بنسبة **`${out.currentReductionPercent.toStringAsFixed(1)}%`**).
-* **القدرة الظاهرية المحررة على المحول:** انخفضت من `${out.kvaBefore.toStringAsFixed(1)} kVA` إلى **`${out.kvaAfter.toStringAsFixed(1)} kVA`**.'''
-        : '''### ⚡ Capacitor Bank Sizing for Power Factor Correction (`IEC 60831`)
+* **التيار المسحوب:** قبل `$i1Str A` ← بعد **`$i2Str A`** (انخفاض بنسبة **`-$redStr%`**).
+* **القدرة الظاهرية:** قبل `${out.kvaBeforeRounded} kVA` ← بعد **`${out.kvaAfterRounded} kVA`**.
+* **السعة المكافئة الإجمالية:** **`$cTotalRound µF`**${is3Ph ? ' (سعة كل فاز في توصيل دلتا Δ ≈ **`$cDeltaRound µF`**)' : ''}.'''
+        : '''### ⚡ Capacitor Bank Sizing for Power Factor Correction (`IEC 60831-1`)
 
-For an active load of **`${pKw.toStringAsFixed(1)} kW`** from **$pf1** to **$pf2** at **${v.toInt()} V**:
+For an active load of **`${pKw.toStringAsFixed(1)} kW`** from **$pf1** to **$pf2** at **${v.toInt()} V / ${f.toInt()} Hz** (${is3Ph ? '3Φ' : '1Φ'}):
 
-* **Required Reactive Power (\$Q_c\$):** **`${out.requiredCapacitorKvar.toStringAsFixed(2)} kVAR`**
+* **Required Reactive Power (\$Q_c\$):** **`$qcStr kVAR`**
 * **Recommended Standard Bank:** **`${out.recommendedBankStandardKvar} kVAR`** (${out.recommendedStepsCount} automatic steps).
-* **Line Current Reduction:** `${out.currentBeforeA.toStringAsFixed(1)} A` \$\\rightarrow\$ **`${out.currentAfterA.toStringAsFixed(1)} A`** (**`-${out.currentReductionPercent.toStringAsFixed(1)}%`**).''';
-
-    final calcResult = CalculationResult(
-      isSuccess: true,
-      standardRef: 'IEC 60831 / IEEE 18',
-      metrics: [
-        OutputMetric(
-          symbol: 'Q_c',
-          labelAr: 'سعة المكثفات المطلوبة',
-          labelEn: 'Required kVAR',
-          value: out.requiredCapacitorKvar,
-          unit: 'kVAR',
-        ),
-        OutputMetric(
-          symbol: 'Q_std',
-          labelAr: 'البنك القياسي المقترح',
-          labelEn: 'Standard Bank',
-          value: out.recommendedBankStandardKvar.toDouble(),
-          unit: 'kVAR',
-        ),
-        OutputMetric(
-          symbol: 'I_after',
-          labelAr: 'التيار بعد التحسين',
-          labelEn: 'Current After',
-          value: out.currentAfterA,
-          unit: 'A',
-        ),
-      ],
-    );
+* **Line Current Reduction:** `$i1Str A` → **`$i2Str A`** (**`-$redStr%`**).
+* **Apparent Power:** `${out.kvaBeforeRounded} kVA` → **`${out.kvaAfterRounded} kVA`**.
+* **Total Equivalent Capacitance:** **`$cTotalRound µF`**${is3Ph ? ' (Delta Δ per-phase ≈ **`$cDeltaRound µF`**)' : ''}.''';
 
     return VoltAiExpertAnalysis(
       detectedDomain: 'electrical_expert',
       electricalSubSkill: 'power_factor',
       isElectricalQuery: true,
       updatedContextMemory: mem,
-      deterministicResult: calcResult,
-      designClassificationAr: 'تصميم تعويض قدرة غير فعالة قياسي',
-      designClassificationEn: 'Standard Reactive Power Compensation',
+      deterministicResult: out.report,
+      designClassificationAr: 'تصميم تعويض قدرة غير فعالة قياسي (IEC 60831-1)',
+      designClassificationEn: 'Standard Reactive Power Compensation (IEC 60831-1)',
       markdownResponse: md,
       backendSystemAugmentation:
-          'DETERMINISTIC_ENGINE_OUTPUT: PF Correction P=$pKw kW, PF1=$pf1, PF2=$pf2, Qc=${out.requiredCapacitorKvar.toStringAsFixed(2)}kVAR, StandardBank=${out.recommendedBankStandardKvar}kVAR, CurrentBefore=${out.currentBeforeA.toStringAsFixed(1)}A, CurrentAfter=${out.currentAfterA.toStringAsFixed(1)}A.',
+          'DETERMINISTIC_ENGINE_OUTPUT: PF Correction P=$pKw kW, V=$v V, f=$f Hz, PF1=$pf1, PF2=$pf2, Qc=${qcStr}kVAR, StandardBank=${out.recommendedBankStandardKvar}kVAR, CurrentBefore=${i1Str}A, CurrentAfter=${i2Str}A, kVA=${out.kvaBeforeRounded}->${out.kvaAfterRounded}, Ctotal=${cTotalRound}uF, CdeltaPhase=${cDeltaRound}uF.',
     );
   }
 
@@ -759,71 +754,83 @@ For an active load of **`${pKw.toStringAsFixed(1)} kW`** from **$pf1** to **$pf2
   ) {
     final rho = (mem['soilResistivity'] as num?)?.toDouble() ?? 100.0;
     final phaseMm2 = (mem['conductorMm2'] as num?)?.toDouble() ?? 35.0;
-    final ifKa = (mem['faultCurrentKa'] as num?)?.toDouble() ?? 7.5;
+    final ifKa = (mem['faultCurrentKa'] as num?)?.toDouble() ?? 8.0;
+    const rodLenM = 2.4;
+    const rodDiaMm = 16.0;
+    const rodsCount = 3;
+    const rodSpacingM = 4.8; // 2 * L كمسافة قياسية موصى بها
+    const clearingTimeSec = 0.2;
+    const peKFactor = 143.0;
+    const maxAllowedResOhm = 5.0;
 
     final out = EarthingCalcEngine.calculate(
       EarthingCalcInput(
         soilResistivityOhmM: rho,
-        rodLengthM: 2.4,
-        rodDiameterMm: 16.0,
-        rodsCount: 3,
+        rodLengthM: rodLenM,
+        rodDiameterMm: rodDiaMm,
+        rodsCount: rodsCount,
+        rodSpacingM: rodSpacingM,
         phaseConductorMm2: phaseMm2,
         earthFaultCurrentKa: ifKa,
-        clearingTimeSec: 0.2,
+        clearingTimeSec: clearingTimeSec,
+        peKFactor: peKFactor,
+        peInsulationLabel: 'Cu XLPE (IEC 60364-5-54)',
+        maxAllowedResistanceOhm: maxAllowedResOhm,
+        bodyWeight: EarthingBodyWeight.kg50,
       ),
+      standardCode: standardCode,
     );
+
+    final r1Str = EarthingCalcEngine.roundTo(out.singleRodResistanceOhm, 2)
+        .toStringAsFixed(2);
+    final reStr = EarthingCalcEngine.roundTo(out.totalEarthResistanceOhm, 2)
+        .toStringAsFixed(2);
+    final fIntStr =
+        EarthingCalcEngine.roundTo(out.interferenceFactor, 3).toStringAsFixed(3);
+    final peAdStr =
+        EarthingCalcEngine.roundTo(out.minPeAdiabaticMm2, 2).toStringAsFixed(2);
+    final peRecStr = out.recommendedPeTableMm2.toStringAsFixed(0);
+    final vTouchStr =
+        EarthingCalcEngine.roundTo(out.maxPermissibleTouchVoltageV, 1)
+            .toStringAsFixed(1);
+    final vStepStr =
+        EarthingCalcEngine.roundTo(out.maxPermissibleStepVoltageV, 1)
+            .toStringAsFixed(1);
+    final gprStr = EarthingCalcEngine.roundTo(out.groundPotentialRiseV, 1)
+        .toStringAsFixed(1);
 
     final md = isAr
-        ? '''### 🌍 حسابات منظومة التأريض وموصل الوقاية PE (`IEC 60364-5-54 / IEEE 80`)
+        ? '''### 🌍 حسابات منظومة التأريض وموصل الوقاية PE (`IEC 60364-5-54 / IEEE Std 80`)
 
-* **مقاومة القضيب الواحد (معادلة دوايت):** **`${out.singleRodResistanceOhm.toStringAsFixed(2)} Ω`** (لمقاومية تربة \$\\rho = $rho \\text{ } \\Omega\\cdot\\text{m}\$ وطول قضيب \$2.4\\text{ m}\$).
-* **المقاومة الكلية لبئر التأريض (3 قضبان متوازية):** **`${out.totalEarthResistanceOhm.toStringAsFixed(2)} Ω`** ${out.isResistanceCompliant ? "✅ (ضمن الحدود الآمنة \$\\le 5\\Omega\$)" : "⚠️ (تحتاج زيادة عدد/طول القضبان أو معالجة التربة لخفضها تحت \$5\\Omega\$)"}.
-* **المقطع الحراري الأدنى لموصل الأرضي (Adiabatic):** `${out.minPeAdiabaticMm2.toStringAsFixed(2)} mm²` عند تيار عطل `$ifKa kA` لزمن فصل `0.2 s`.
-* **مقطع كابل التأريض القياسي الموصى به (\$PE\$):** **`${out.recommendedPeTableMm2} mm² Cu`**.
-* **حدود أمان جهد اللمس والخطوة (\$IEEE Std 80\$):** أقصى جهد لمس مسموح **`${out.maxPermissibleTouchVoltageV.toStringAsFixed(0)} V`**، وأقصى جهد خطوة **`${out.maxPermissibleStepVoltageV.toStringAsFixed(0)} V`**.'''
-        : '''### 🌍 Earthing & Protective Conductor Sizing (`IEC 60364-5-54 / IEEE 80`)
+* **مقاومة القضيب الواحد (معادلة دوايت):** **`$r1Str Ω`** (عند \$\\rho = $rho \\text{ } \\Omega\\cdot\\text{m}\$، \$L = $rodLenM\\text{ m}\$، \$d = ${rodDiaMm.toInt()}\\text{ mm}\$).
+* **المقاومة الكلية لبئر التأريض ($rodsCount قضبان بمسافة $rodSpacingM م، معامل تداخل `F = $fIntStr`):** **`$reStr Ω`** ${out.isResistanceCompliant ? "✅ (مطابق للحد \$\\le $maxAllowedResOhm\\Omega\$)" : "⚠️ (يتجاوز الحد \$5\\Omega\$ — يلزم زيادة القضبان أو طولها أو معالجة التربة)"}.
+* **المقطع الحراري الأدنى لموصل PE (Adiabatic):** `$peAdStr mm²` (عند `I = $ifKa kA`, `t = $clearingTimeSec s`, `k = ${peKFactor.toInt()}`).
+* **مقطع موصل التأريض القياسي الموصى به (\$PE\$):** **`$peRecStr mm²`** (الأكبر بين المعادلة الحرارية وجدول IEC 60364-5-54 لطور `${phaseMm2.toStringAsFixed(0)} mm²`).
+* **حدود أمان IEEE Std 80 (لوزن 50 كجم، `t = $clearingTimeSec s`, `ρs = $rho Ω·m`):** حد جهد اللمس المسموح **`≤ $vTouchStr V`**، وحد جهد الخطوة المسموح **`≤ $vStepStr V`**.
+* **جهد ارتفاع الأرض الفعلي (`GPR = I × Re`):** **`$gprStr V`** ${out.isGprWithinTouchLimit ? "✅ (ضمن حد اللمس المسموح)" : "🛑 (يتجاوز حد جهد اللمس المسموح وفق IEEE 80 — يلزم خفض Re أو زمن الفصل أو إجراء تحليل جهد شبكة تفصيلي)"}.'''
+        : '''### 🌍 Earthing & Protective Conductor Sizing (`IEC 60364-5-54 / IEEE Std 80`)
 
-* **Single Rod Resistance (Dwight Formula):** **`${out.singleRodResistanceOhm.toStringAsFixed(2)} Ω`** (\$\\rho = $rho \\text{ } \\Omega\\cdot\\text{m}\$).
-* **Total Earth Resistance (3 Rods):** **`${out.totalEarthResistanceOhm.toStringAsFixed(2)} Ω`**.
-* **Recommended PE Conductor Size:** **`${out.recommendedPeTableMm2} mm² Cu`** (Min Adiabatic: `${out.minPeAdiabaticMm2.toStringAsFixed(2)} mm²`).
-* **Max Permissible Touch / Step Voltage:** **`${out.maxPermissibleTouchVoltageV.toStringAsFixed(0)} V`** / **`${out.maxPermissibleStepVoltageV.toStringAsFixed(0)} V`**.''';
-
-    final calcResult = CalculationResult(
-      isSuccess: true,
-      standardRef: 'IEC 60364-5-54 / IEEE 80',
-      metrics: [
-        OutputMetric(
-          symbol: 'R_e',
-          labelAr: 'مقاومة الأرضي الكلية',
-          labelEn: 'Total Earth Resistance',
-          value: out.totalEarthResistanceOhm,
-          unit: 'Ω',
-        ),
-        OutputMetric(
-          symbol: 'S_PE',
-          labelAr: 'مقطع موصل التأريض PE',
-          labelEn: 'Recommended PE Size',
-          value: out.recommendedPeTableMm2,
-          unit: 'mm²',
-        ),
-      ],
-    );
+* **Single Rod Resistance (Dwight Formula):** **`$r1Str Ω`** (\$\\rho = $rho \\text{ } \\Omega\\cdot\\text{m}\$, \$L = $rodLenM\\text{ m}\$, \$d = ${rodDiaMm.toInt()}\\text{ mm}\$).
+* **Total Earth Resistance ($rodsCount rods @ $rodSpacingM m spacing, `F = $fIntStr`):** **`$reStr Ω`**.
+* **Recommended PE Conductor Size:** **`$peRecStr mm²`** (Adiabatic min: `$peAdStr mm²` at `k=${peKFactor.toInt()}, t=${clearingTimeSec}s`; Phase: `${phaseMm2.toStringAsFixed(0)} mm²`).
+* **IEEE Std 80 Permissible Limits (50 kg, `t = $clearingTimeSec s`, `ρs = $rho Ω·m`):** Touch **`≤ $vTouchStr V`** / Step **`≤ $vStepStr V`**.
+* **Actual Ground Potential Rise (`GPR = I × Re`):** **`$gprStr V`** ${out.isGprWithinTouchLimit ? "✅ (Within Touch Limit)" : "🛑 (Exceeds IEEE 80 Touch Limit)"}.''';
 
     return VoltAiExpertAnalysis(
       detectedDomain: 'electrical_expert',
       electricalSubSkill: 'earthing_system',
       isElectricalQuery: true,
       updatedContextMemory: mem,
-      deterministicResult: calcResult,
-      designClassificationAr: out.isResistanceCompliant
-          ? 'مقاومة تأريض مطابقة (< 5Ω)'
-          : 'تحتاج تحسين مقاومة البئر الأرضي',
-      designClassificationEn: out.isResistanceCompliant
-          ? 'Compliant Earth Resistance (< 5Ω)'
-          : 'Requires Earth Electrode Enhancement',
+      deterministicResult: out.report,
+      designClassificationAr: out.isOverallSafe
+          ? 'مقاومة تأريض وجهد GPR ضمن الحدود الآمنة'
+          : 'تحذير: يحتاج تحسين مقاومة التأريض أو مراجعة GPR',
+      designClassificationEn: out.isOverallSafe
+          ? 'Compliant Earth Resistance & GPR'
+          : 'Warning: Enhance Earthing Resistance / Review GPR',
       markdownResponse: md,
       backendSystemAugmentation:
-          'DETERMINISTIC_ENGINE_OUTPUT: Earthing R1=${out.singleRodResistanceOhm.toStringAsFixed(2)}Ohm, Rtotal=${out.totalEarthResistanceOhm.toStringAsFixed(2)}Ohm, PE=${out.recommendedPeTableMm2}mm2, VtouchMax=${out.maxPermissibleTouchVoltageV.toStringAsFixed(0)}V.',
+          'DETERMINISTIC_ENGINE_OUTPUT: Earthing R1=${r1Str}Ohm, Rtotal=${reStr}Ohm (F=$fIntStr, s=${rodSpacingM}m), PE=${peRecStr}mm2, VtouchMax=${vTouchStr}V, VstepMax=${vStepStr}V, GPR=${gprStr}V.',
     );
   }
 
@@ -1019,12 +1026,11 @@ $_fence''';
     }
 
     final enrichedQuery = enrichedParts.join(' ');
-    
-    // ✅ التعديل: تمرير activeStandard بدلاً من standardCode
+
     final legacyMsg = VoltAiDeterministicRouter.processEngineeringQuery(
       query: enrichedQuery,
       isAr: isAr,
-      activeStandard: standardCode, 
+      activeStandard: standardCode,
     );
 
     return VoltAiExpertAnalysis(
@@ -1035,8 +1041,7 @@ $_fence''';
       deterministicResult: legacyMsg.engineResult,
       designClassificationAr: legacyMsg.designClassificationAr,
       designClassificationEn: legacyMsg.designClassificationEn,
-      // ✅ التعديل: استخدام missingDataPrompts
-      missingDataPrompts: legacyMsg.missingDataPrompts, 
+      missingDataPrompts: legacyMsg.missingDataPrompts,
       citations: [
         MessageSourceCitation(
           title: 'Standard Reference: $standardCode',
@@ -1044,8 +1049,7 @@ $_fence''';
           snippet: 'Verified by VOLT Deterministic Electrical Calculation Engine.',
         ),
       ],
-      // ✅ التعديل: استخدام summaryText
-      markdownResponse: legacyMsg.summaryText, 
+      markdownResponse: legacyMsg.summaryText,
       backendSystemAugmentation:
           'DETERMINISTIC_ENGINE_VERIFIED_RESULT: ${legacyMsg.summaryText.replaceAll('\n', ' ')}',
     );

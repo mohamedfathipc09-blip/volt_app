@@ -186,48 +186,116 @@ void main() {
       expect(out.slipPercent, closeTo(2.0, 0.05));
     });
 
-    test('Transformer Calculator: 1000 kVA, 11kV/400V, %Z=5%', () {
+    test('Transformer Reference: 1000 kVA, 11kV/400V, Z=5%, R=1%, 650kW, PF=0.85', () {
       final out = TransformerCalcEngine.calculate(
         const TransformerCalcInput(
+          isThreePhase: true,
           ratedKva: 1000.0,
           primaryVoltageV: 11000.0,
           secondaryVoltageV: 400.0,
           impedancePercentZ: 5.0,
-          actualLoadKw: 680.0,
+          resistancePercentR: 1.0,
+          actualLoadKw: 650.0,
           loadPowerFactor: 0.85,
         ),
       );
-      expect(out.secondaryCurrentA, closeTo(1443.38, 0.5));
-      expect(out.secondaryShortCircuitKa, closeTo(28.87, 0.1));
-      expect(out.loadingPercent, closeTo(80.0, 0.1));
+
+      expect(out.report.isSuccess, isTrue);
+      expect(out.primaryCurrentA, closeTo(52.49, 0.05));
+      expect(out.secondaryCurrentA, closeTo(1443.4, 0.1));
+      expect(out.secondaryShortCircuitKa, closeTo(28.87, 0.05));
+      expect(out.voltageRatio, closeTo(27.5, 0.01));
+      expect(out.loadingPercent, closeTo(76.5, 0.1));
+      expect(out.voltageRegulationPercent, closeTo(2.62, 0.02));
+      expect(out.isInfinitePrimaryBus, isTrue);
+
+      // التحقق من تأثير قوة قصر شبكة ابتدائية محدودة
+      final outFiniteGrid = TransformerCalcEngine.calculate(
+        const TransformerCalcInput(
+          isThreePhase: true,
+          ratedKva: 1000.0,
+          primaryVoltageV: 11000.0,
+          secondaryVoltageV: 400.0,
+          impedancePercentZ: 5.0,
+          resistancePercentR: 1.0,
+          actualLoadKw: 650.0,
+          loadPowerFactor: 0.85,
+          primaryShortCircuitMva: 250.0,
+        ),
+      );
+      expect(outFiniteGrid.isInfinitePrimaryBus, isFalse);
+      expect(
+        outFiniteGrid.secondaryShortCircuitKa,
+        lessThan(out.secondaryShortCircuitKa),
+      );
     });
 
-    test('Power Factor Correction: 250 kW from 0.74 to 0.95', () {
+    test('Power Factor Reference: 250 kW, 400V, 50Hz, PF 0.74 -> 0.95', () {
       final out = PowerFactorEngine.calculate(
         const PowerFactorInput(
           activePowerKw: 250.0,
           existingPf: 0.74,
           targetPf: 0.95,
+          voltageV: 400.0,
+          frequencyHz: 50.0,
+          isThreePhase: true,
         ),
       );
-      expect(out.requiredCapacitorKvar, closeTo(145.6, 0.5));
+
+      expect(out.report.isSuccess, isTrue);
+      expect(out.requiredCapacitorKvar, closeTo(145.1, 0.1));
       expect(out.recommendedBankStandardKvar, equals(150));
+      expect(out.currentBeforeA, closeTo(487.6, 0.1));
+      expect(out.currentAfterA, closeTo(379.8, 0.1));
+      expect(out.currentReductionPercent, closeTo(22.1, 0.1));
+      expect(out.kvaBeforeRounded, equals(338));
+      expect(out.kvaAfterRounded, equals(263));
+      expect(out.totalEquivalentCapacitanceMicroFarads, closeTo(2885.9, 1.0));
+      expect(out.deltaPerPhaseCapacitanceMicroFarads, closeTo(962.0, 1.0));
     });
 
-    test('Earthing Calculator: Dwight formula and Adiabatic PE conductor', () {
+    test('Earthing Reference: Dwight 40.39Ω, Adiabatic PE 25mm² (phase 35mm²), GPR warning', () {
       final out = EarthingCalcEngine.calculate(
         const EarthingCalcInput(
-          soilResistivityOhmM: 60.0,
+          soilResistivityOhmM: 100.0,
           rodLengthM: 2.4,
           rodDiameterMm: 16.0,
           rodsCount: 1,
           phaseConductorMm2: 35.0,
-          earthFaultCurrentKa: 7.5, // تم التعديل لتتوافق مع فئة الـ 25 مم² القياسية
+          earthFaultCurrentKa: 8.0,
           clearingTimeSec: 0.2,
+          peKFactor: 143.0,
+          maxAllowedResistanceOhm: 5.0,
+          bodyWeight: EarthingBodyWeight.kg50,
         ),
       );
-      expect(out.singleRodResistanceOhm, closeTo(24.2, 0.5));
+
+      expect(out.report.isSuccess, isTrue);
+      expect(out.singleRodResistanceOhm, closeTo(40.39, 0.05));
       expect(out.recommendedPeTableMm2, equals(25.0));
+      expect(out.groundPotentialRiseV, closeTo(8000.0 * out.totalEarthResistanceOhm, 1.0));
+      expect(out.isGprWithinTouchLimit, isFalse);
+      expect(out.report.structuredWarnings.any((w) => w.isCritical), isTrue);
+
+      // التحقق من حساب معامل التداخل الصريح عند تعدد القضبان مع المسافة
+      final multiRod = EarthingCalcEngine.calculate(
+        const EarthingCalcInput(
+          soilResistivityOhmM: 100.0,
+          rodLengthM: 2.4,
+          rodDiameterMm: 16.0,
+          rodsCount: 3,
+          rodSpacingM: 4.8,
+          phaseConductorMm2: 35.0,
+          earthFaultCurrentKa: 8.0,
+          clearingTimeSec: 0.2,
+          peKFactor: 143.0,
+          maxAllowedResistanceOhm: 5.0,
+          bodyWeight: EarthingBodyWeight.kg50,
+        ),
+      );
+      expect(multiRod.report.isSuccess, isTrue);
+      expect(multiRod.interferenceFactor, greaterThan(1.0));
+      expect(multiRod.totalEarthResistanceOhm, lessThan(multiRod.singleRodResistanceOhm));
     });
   });
 

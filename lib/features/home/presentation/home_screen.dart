@@ -33,7 +33,7 @@ class HomeScreen extends ConsumerWidget {
         route: '/general-calc',
       ),
       _ReferenceCardItem(
-        titleAr: 'محركات الكهرباء',
+        titleAr: 'المحركات الكهربائية ',
         titleEn: 'Electric Motors',
         illustrationType: _ToolIllustrationType.motor,
         gradientColors: const [Color(0xFF072B4F), Color(0xFF071D3A)],
@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
         route: '/library',
       ),
       _ReferenceCardItem(
-        titleAr: ' التحكم الصناعيPLC',
+        titleAr: 'التحكم الصناعي PLC',
         titleEn: 'PLC & Control',
         illustrationType: _ToolIllustrationType.plcCabinet,
         gradientColors: const [Color(0xFF0A2452), Color(0xFF081838)],
@@ -105,7 +105,7 @@ class HomeScreen extends ConsumerWidget {
         route: '/earthing',
       ),
       _ReferenceCardItem(
-        titleAr: 'تشخيص الأعطال ',
+        titleAr: 'تشخيص الأعطال',
         titleEn: 'Troubleshooting',
         illustrationType: _ToolIllustrationType.troubleshooting,
         gradientColors: const [Color(0xFF12214F), Color(0xFF091536)],
@@ -114,7 +114,6 @@ class HomeScreen extends ConsumerWidget {
       ),
     ];
 
-    // ✅ تم حذف Directionality ليتم التحكم في الاتجاه من app.dart (RTL/LTR)
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF050B1D) : AppColors.lightBackground,
@@ -393,26 +392,20 @@ class HomeScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Volt AI',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color:
-                            isDark ? const Color.fromARGB(255, 255, 255, 255) : AppColors.textPrimaryLight,
-                      ),
-                    ),
-                    ],
+                Text(
+                  'Volt AI',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: isDark
+                        ? const Color.fromARGB(255, 255, 255, 255)
+                        : AppColors.textPrimaryLight,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   isAr
-                      ? 'مساعدك الذكي في الهندسة الكهربائية   '
+                      ? 'مساعدك الذكي في الهندسة الكهربائية'
                       : 'Your smart assistant in electrical engineering',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -488,8 +481,6 @@ class _ReferenceCardItem {
   final String titleAr;
   final String titleEn;
   final _ToolIllustrationType illustrationType;
-  final IconData? customIcon;
-  final String? imageAssetPath;
   final List<Color> gradientColors;
   final Color glowColor;
   final String route;
@@ -498,8 +489,6 @@ class _ReferenceCardItem {
     required this.titleAr,
     required this.titleEn,
     required this.illustrationType,
-    this.customIcon,
-    this.imageAssetPath,
     required this.gradientColors,
     required this.glowColor,
     required this.route,
@@ -527,36 +516,6 @@ class _ReferenceToolCardState extends State<_ReferenceToolCard> {
   bool _pressed = false;
 
   Widget _buildLeadingVisual() {
-    if (widget.item.imageAssetPath != null &&
-        widget.item.imageAssetPath!.isNotEmpty) {
-      return Image.asset(
-        widget.item.imageAssetPath!,
-        width: 54,
-        height: 54,
-        fit: BoxFit.contain,
-      );
-    }
-
-    if (widget.item.customIcon != null) {
-      return Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: widget.item.glowColor.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: widget.item.glowColor.withValues(alpha: 0.45),
-            width: 1.2,
-          ),
-        ),
-        child: Icon(
-          widget.item.customIcon,
-          size: 28,
-          color: widget.item.glowColor,
-        ),
-      );
-    }
-
     return SizedBox(
       width: 56,
       height: 66,
@@ -621,8 +580,7 @@ class _ReferenceToolCardState extends State<_ReferenceToolCard> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color:
-                              widget.item.glowColor.withValues(alpha: 0.22),
+                          color: widget.item.glowColor.withValues(alpha: 0.22),
                           blurRadius: 26,
                         ),
                       ],
@@ -637,50 +595,25 @@ class _ReferenceToolCardState extends State<_ReferenceToolCard> {
                     _buildLeadingVisual(),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const SizedBox(height: 4),
-                          Text(
-                            title,
-                            textAlign: TextAlign.right,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.25,
-                              color: widget.isDark
-                                  ? Colors.white
-                                  : AppColors.textPrimaryLight,
-                            ),
+                      child: Align(
+                        alignment: widget.isAr
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Text(
+                          title,
+                          textAlign:
+                              widget.isAr ? TextAlign.right : TextAlign.left,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                            color: widget.isDark
+                                ? Colors.white
+                                : AppColors.textPrimaryLight,
                           ),
-                          Align(
-                            alignment: Alignment.bottomRight,
-                            child: Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: widget.isDark
-                                    ? const Color(0xFF0A2458)
-                                    : AppColors.lightCardElevated,
-                                border: Border.all(
-                                  color: const Color(0xFF2864B8),
-                                  width: 1.1,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 13,
-                                color: widget.isDark
-                                    ? Colors.white
-                                    : AppColors.electricBlue,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
@@ -1052,10 +985,11 @@ class _Tool3DIllustrationPainter extends CustomPainter {
             Offset(c.dx, c.dy - 13), Offset(c.dx, c.dy + 1), earthPaint);
         canvas.drawLine(
             Offset(c.dx - 13, c.dy + 1), Offset(c.dx + 13, c.dy + 1), earthPaint);
-                canvas.drawLine(
+        canvas.drawLine(
+            Offset(c.dx - 8, c.dy + 6), Offset(c.dx + 8, c.dy + 6), earthPaint);
+        canvas.drawLine(
             Offset(c.dx - 4, c.dy + 11), Offset(c.dx + 4, c.dy + 11), earthPaint);
-            
-                break;
+        break;
 
       case _ToolIllustrationType.troubleshooting:
         final meterBody = RRect.fromRectAndRadius(
@@ -1090,7 +1024,6 @@ class _Tool3DIllustrationPainter extends CustomPainter {
         break;
 
       case _ToolIllustrationType.book:
-      default:
         final leftPage = RRect.fromRectAndRadius(
           Rect.fromCenter(
               center: Offset(c.dx - 11, c.dy + 2), width: 20, height: 34),
