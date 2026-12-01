@@ -1,0 +1,64 @@
+name: volt_app
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^3.4.3
+  go_router: ^17.5.0
+  sqflite: ^2.4.5
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  supabase_flutter: ^2.18.3
+  shared_preferences: ^2.5.6
+  uuid: ^4.6.0
+  intl: ^0.20.3
+  google_fonts: ^8.2.1
+  fl_chart: ^1.3.0
+  pdf: ^3.12.0
+  printing: ^5.14.3
+  excel: ^4.0.6
+  http: ^1.6.0
+  flutter_markdown: ^0.7.7+1
+  flutter_markdown_plus: ^1.0.12
+  flutter_math_fork: ^0.7.4
+  file_picker: ^13.3.2
+  markdown: ^7.3.1
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  # ✅ إضافة حزمة توليد الأيقونات
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+  # ✅ تفعيل مجلد الأصول (Assets)
+  assets:
+    - assets/icon/
+
+# ✅ إعدادات توليد أيقونة التطبيق
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#050B1D" # لون خلفية التطبيق الداكن
+    theme_color: "#00E5FF"      # لون Volt AI السماوي
+  adaptive_icon_background: "#050B1D"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
