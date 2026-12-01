@@ -1,11 +1,12 @@
 {
-    "name": "volt_app",
-    "short_name": "volt_app",
-    "start_url": ".",
+    "name": "VOLT – Smart Electrical Engineering",
+    "short_name": "VOLT",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#050B1D",
     "theme_color": "#00E5FF",
-    "description": "A new Flutter project.",
+    "description": "Smart Electrical Engineering Calculators & Volt AI Assistant",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
