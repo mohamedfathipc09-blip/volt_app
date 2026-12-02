@@ -80,38 +80,7 @@ class ProjectsScreen extends ConsumerStatefulWidget {
 }
 
 class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
-  final List<EngineeringProjectModel> _projects = [
-    const EngineeringProjectModel(
-      id: 'PRJ-001',
-      name: 'تغذية وتوزيع مصنع الصناعات الحديثة',
-      client: 'شركة التطوير الصناعي',
-      location: 'المنطقة الصناعية - القطاع الثالث',
-      standard: 'IEC 60364',
-      totalLoadKw: 480.0,
-      mainCableSpec: '2 × (4×240 mm² Cu/XLPE/SWA) + 120 mm² PE',
-      mainBreakerSpec: 'ACB 1000A (Icu = 50 kA) + MCCB Feeders',
-      motorsSummary: '3×30 kW (Star-Delta) + 4×15 kW (VFD Pumps)',
-      transformerSpec: '1000 kVA, 11kV / 400V, Dyn11 (%Z = 5%)',
-      panelsSummary: '1×MDB-01, 3×SMDB, 1×MCC, 4×Final Lighting DBs',
-      notes: 'يشمل لوحة تحسين معامل قدرة أوتوماتيكية 200 kVAR ونظام تأريض TN-S (Re = 1.8 Ω).',
-      updatedAt: '2026-11-03',
-    ),
-    const EngineeringProjectModel(
-      id: 'PRJ-002',
-      name: 'المخطط الكهربائي لمجمع تجاري وإداري',
-      client: 'مجموعة الإعمار الهندسية',
-      location: 'وسط المدينة',
-      standard: 'BS 7671 / IEC',
-      totalLoadKw: 215.0,
-      mainCableSpec: '4×185 mm² Cu/XLPE + 95 mm² PE',
-      mainBreakerSpec: 'MCCB 400A (36 kA) + 30mA RCBOs',
-      motorsSummary: '2×18.5 kW HVAC Chillers + 2×7.5 kW Fire Pumps',
-      transformerSpec: '500 kVA, 13.8kV / 400V, Dyn11',
-      panelsSummary: '1×MDB, 2×SMDB, 6×Lighting & Power DBs',
-      notes: 'تم موازنة الأحمال على الفازات الثلاث بنسبة عدم اتزان 3.4% فقط.',
-      updatedAt: '2026-11-03',
-    ),
-  ];
+  final List<EngineeringProjectModel> _projects = [];
 
   void _duplicateProject(EngineeringProjectModel p, bool isAr) {
     setState(() {
@@ -148,12 +117,22 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               ),
             ),
             pw.SizedBox(height: 6),
-            pw.Text('Project ID: ${p.id}  |  Standard: ${p.standard}  |  Date: ${p.updatedAt}'),
+            pw.Text(
+              'Project ID: ${p.id}  |  Standard: ${p.standard}  |  Date: ${p.updatedAt}',
+            ),
             pw.Divider(height: 20),
             pw.TableHelper.fromTextArray(
-              headers: ['Engineering Section', 'Approved Specification / Calculation Summary'],
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey900),
+              headers: [
+                'Engineering Section',
+                'Approved Specification / Calculation Summary',
+              ],
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+              ),
+              headerDecoration: const pw.BoxDecoration(
+                color: PdfColors.blueGrey900,
+              ),
               cellAlignment: pw.Alignment.centerLeft,
               data: [
                 ['Project Name', p.name],
@@ -194,11 +173,23 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     sheet.appendRow([ex.TextCellValue('Client'), ex.TextCellValue(p.client)]);
     sheet.appendRow([ex.TextCellValue('Location'), ex.TextCellValue(p.location)]);
     sheet.appendRow([ex.TextCellValue('Standard'), ex.TextCellValue(p.standard)]);
-    sheet.appendRow([ex.TextCellValue('Total Load (kW)'), ex.DoubleCellValue(p.totalLoadKw)]);
-    sheet.appendRow([ex.TextCellValue('Main Cable'), ex.TextCellValue(p.mainCableSpec)]);
-    sheet.appendRow([ex.TextCellValue('Protection Breakers'), ex.TextCellValue(p.mainBreakerSpec)]);
+    sheet.appendRow([
+      ex.TextCellValue('Total Load (kW)'),
+      ex.DoubleCellValue(p.totalLoadKw),
+    ]);
+    sheet.appendRow([
+      ex.TextCellValue('Main Cable'),
+      ex.TextCellValue(p.mainCableSpec),
+    ]);
+    sheet.appendRow([
+      ex.TextCellValue('Protection Breakers'),
+      ex.TextCellValue(p.mainBreakerSpec),
+    ]);
     sheet.appendRow([ex.TextCellValue('Motors'), ex.TextCellValue(p.motorsSummary)]);
-    sheet.appendRow([ex.TextCellValue('Transformer'), ex.TextCellValue(p.transformerSpec)]);
+    sheet.appendRow([
+      ex.TextCellValue('Transformer'),
+      ex.TextCellValue(p.transformerSpec),
+    ]);
     sheet.appendRow([ex.TextCellValue('Panels'), ex.TextCellValue(p.panelsSummary)]);
     sheet.appendRow([ex.TextCellValue('Notes'), ex.TextCellValue(p.notes)]);
 
@@ -218,18 +209,22 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final clientCtrl = TextEditingController(text: existing?.client ?? '');
     final locCtrl = TextEditingController(text: existing?.location ?? '');
-    final loadCtrl =
-        TextEditingController(text: existing?.totalLoadKw.toString() ?? '150');
-    final cableCtrl = TextEditingController(
-        text: existing?.mainCableSpec ?? '4×95 mm² Cu/XLPE + 50 mm² PE');
+    final loadCtrl = TextEditingController(
+      text: existing != null && existing.totalLoadKw > 0
+          ? existing.totalLoadKw.toString()
+          : '',
+    );
+    final cableCtrl = TextEditingController(text: existing?.mainCableSpec ?? '');
     final breakerCtrl = TextEditingController(
-        text: existing?.mainBreakerSpec ?? 'MCCB 250A (Icu = 36 kA)');
+      text: existing?.mainBreakerSpec ?? '',
+    );
     final motorsCtrl = TextEditingController(
-        text: existing?.motorsSummary ?? '2×15 kW Pumps (Star-Delta)');
-    final trCtrl = TextEditingController(
-        text: existing?.transformerSpec ?? '315 kVA, 11kV/400V');
+      text: existing?.motorsSummary ?? '',
+    );
+    final trCtrl = TextEditingController(text: existing?.transformerSpec ?? '');
     final panelsCtrl = TextEditingController(
-        text: existing?.panelsSummary ?? '1×MDB, 2×SMDB, 4×DB');
+      text: existing?.panelsSummary ?? '',
+    );
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
     showDialog(
@@ -247,68 +242,95 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               TextField(
                 controller: nameCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(isAr, 'اسم المشروع', 'Project Name')),
+                  labelText: AppStrings.tr(isAr, 'اسم المشروع', 'Project Name'),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: clientCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(isAr, 'العميل / المالك', 'Client')),
+                  labelText: AppStrings.tr(isAr, 'العميل / المالك', 'Client'),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: locCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(isAr, 'الموقع', 'Location')),
+                  labelText: AppStrings.tr(isAr, 'الموقع', 'Location'),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: loadCtrl,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(
-                        isAr, 'إجمالي الأحمال (kW)', 'Total Load (kW)')),
+                  labelText: AppStrings.tr(
+                    isAr,
+                    'إجمالي الأحمال (kW)',
+                    'Total Load (kW)',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: cableCtrl,
                 decoration: InputDecoration(
-                    labelText:
-                        AppStrings.tr(isAr, 'الكابلات الرئيسية', 'Main Cables')),
+                  labelText: AppStrings.tr(
+                    isAr,
+                    'الكابلات الرئيسية',
+                    'Main Cables',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: breakerCtrl,
                 decoration: InputDecoration(
-                    labelText:
-                        AppStrings.tr(isAr, 'القواطع والحمايات', 'Breakers')),
+                  labelText: AppStrings.tr(
+                    isAr,
+                    'القواطع والحمايات',
+                    'Breakers',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: motorsCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(isAr, 'المحركات', 'Motors')),
+                  labelText: AppStrings.tr(isAr, 'المحركات', 'Motors'),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: trCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(isAr, 'المحولات', 'Transformer')),
+                  labelText: AppStrings.tr(isAr, 'المحولات', 'Transformer'),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: panelsCtrl,
                 decoration: InputDecoration(
-                    labelText: AppStrings.tr(
-                        isAr, 'لوحات التوزيع', 'Distribution Panels')),
+                  labelText: AppStrings.tr(
+                    isAr,
+                    'لوحات التوزيع',
+                    'Distribution Panels',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: notesCtrl,
                 maxLines: 2,
                 decoration: InputDecoration(
-                    labelText:
-                        AppStrings.tr(isAr, 'ملاحظات هندسية', 'Engineering Notes')),
+                  labelText: AppStrings.tr(
+                    isAr,
+                    'ملاحظات هندسية',
+                    'Engineering Notes',
+                  ),
+                ),
               ),
             ],
           ),
@@ -329,7 +351,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 client: clientCtrl.text.trim(),
                 location: locCtrl.text.trim(),
                 standard: std,
-                totalLoadKw: double.tryParse(loadCtrl.text.trim()) ?? 100.0,
+                totalLoadKw: double.tryParse(loadCtrl.text.trim()) ?? 0.0,
                 mainCableSpec: cableCtrl.text.trim(),
                 mainBreakerSpec: breakerCtrl.text.trim(),
                 motorsSummary: motorsCtrl.text.trim(),
@@ -343,8 +365,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 if (existing == null) {
                   _projects.insert(0, newProj);
                 } else {
-                  final idx =
-                      _projects.indexWhere((element) => element.id == existing.id);
+                  final idx = _projects.indexWhere(
+                    (element) => element.id == existing.id,
+                  );
                   if (idx != -1) _projects[idx] = newProj;
                 }
               });
@@ -381,116 +404,211 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 85),
-        itemCount: _projects.length,
-        itemBuilder: (context, index) {
-          final p = _projects[index];
-          return Card(
-            margin: const EdgeInsets.only(bottom: 14),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.electricCyan.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${p.id} • ${p.standard}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.electricCyan,
-                          ),
-                        ),
+      body: _projects.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.folder_open_outlined,
+                      size: 56,
+                      color: AppColors.textSecondaryDark,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppStrings.tr(
+                        isAr,
+                        'لا توجد مشاريع مسجلة حالياً.',
+                        'No projects saved yet.',
                       ),
-                      Row(
-                        children: [
-                          IconButton(
-                            tooltip: AppStrings.tr(isAr, 'تعديل', 'Edit'),
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            onPressed: () => _openProjectEditorDialog(
-                                existing: p, isAr: isAr),
-                          ),
-                          IconButton(
-                            tooltip: AppStrings.tr(isAr, 'نسخ المشروع', 'Duplicate'),
-                            icon: const Icon(Icons.copy_outlined, size: 20),
-                            onPressed: () => _duplicateProject(p, isAr),
-                          ),
-                          IconButton(
-                            tooltip: AppStrings.tr(isAr, 'حذف', 'Delete'),
-                            icon: const Icon(Icons.delete_outline,
-                                color: AppColors.statusDanger, size: 20),
-                            onPressed: () => _deleteProject(p.id),
-                          ),
-                        ],
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    p.name,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  Text(
-                    '${p.client} | ${p.location}',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondaryDark),
-                  ),
-                  const Divider(height: 20),
-                  _specLine(AppStrings.tr(isAr, 'الأحمال الكلية:', 'Total Load:'),
-                      '${p.totalLoadKw.toStringAsFixed(1)} kW'),
-                  _specLine(AppStrings.tr(isAr, 'المحول:', 'Transformer:'),
-                      p.transformerSpec),
-                  _specLine(AppStrings.tr(isAr, 'الكابلات:', 'Cables:'),
-                      p.mainCableSpec),
-                  _specLine(AppStrings.tr(isAr, 'القواطع:', 'Breakers:'),
-                      p.mainBreakerSpec),
-                  _specLine(AppStrings.tr(isAr, 'المحركات:', 'Motors:'),
-                      p.motorsSummary),
-                  _specLine(AppStrings.tr(isAr, 'لوحات التوزيع:', 'Panels:'),
-                      p.panelsSummary),
-                  if (p.notes.isNotEmpty)
-                    _specLine(AppStrings.tr(isAr, 'ملاحظات:', 'Notes:'), p.notes),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _exportProjectPdfReport(p),
-                          icon: const Icon(Icons.picture_as_pdf_outlined,
-                              color: AppColors.electricCyan),
-                          label: Text(
-                              AppStrings.tr(isAr, 'تقرير PDF', 'PDF Report')),
-                        ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppStrings.tr(
+                        isAr,
+                        'اضغط على "مشروع جديد" لإنشاء أول مشروع هندسي.',
+                        'Tap "New Project" to create your first engineering project.',
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _exportProjectExcel(p),
-                          icon: const Icon(Icons.table_view_outlined,
-                              color: AppColors.statusSafe),
-                          label: Text(
-                              AppStrings.tr(isAr, 'تصدير Excel', 'Export Excel')),
-                        ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondaryDark,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 85),
+              itemCount: _projects.length,
+              itemBuilder: (context, index) {
+                final p = _projects[index];
+                final subtitleParts = [
+                  if (p.client.isNotEmpty) p.client,
+                  if (p.location.isNotEmpty) p.location,
+                ];
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.electricCyan.withValues(
+                                  alpha: 0.15,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${p.id} • ${p.standard}',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.electricCyan,
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: AppStrings.tr(isAr, 'تعديل', 'Edit'),
+                                  icon: const Icon(Icons.edit_outlined, size: 20),
+                                  onPressed: () => _openProjectEditorDialog(
+                                    existing: p,
+                                    isAr: isAr,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: AppStrings.tr(
+                                    isAr,
+                                    'نسخ المشروع',
+                                    'Duplicate',
+                                  ),
+                                  icon: const Icon(Icons.copy_outlined, size: 20),
+                                  onPressed: () => _duplicateProject(p, isAr),
+                                ),
+                                IconButton(
+                                  tooltip: AppStrings.tr(isAr, 'حذف', 'Delete'),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: AppColors.statusDanger,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => _deleteProject(p.id),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          p.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        if (subtitleParts.isNotEmpty)
+                          Text(
+                            subtitleParts.join(' | '),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondaryDark,
+                            ),
+                          ),
+                        const Divider(height: 20),
+                        if (p.totalLoadKw > 0)
+                          _specLine(
+                            AppStrings.tr(isAr, 'الأحمال الكلية:', 'Total Load:'),
+                            '${p.totalLoadKw.toStringAsFixed(1)} kW',
+                          ),
+                        if (p.transformerSpec.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'المحول:', 'Transformer:'),
+                            p.transformerSpec,
+                          ),
+                        if (p.mainCableSpec.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'الكابلات:', 'Cables:'),
+                            p.mainCableSpec,
+                          ),
+                        if (p.mainBreakerSpec.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'القواطع:', 'Breakers:'),
+                            p.mainBreakerSpec,
+                          ),
+                        if (p.motorsSummary.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'المحركات:', 'Motors:'),
+                            p.motorsSummary,
+                          ),
+                        if (p.panelsSummary.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'لوحات التوزيع:', 'Panels:'),
+                            p.panelsSummary,
+                          ),
+                        if (p.notes.isNotEmpty)
+                          _specLine(
+                            AppStrings.tr(isAr, 'ملاحظات:', 'Notes:'),
+                            p.notes,
+                          ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _exportProjectPdfReport(p),
+                                icon: const Icon(
+                                  Icons.picture_as_pdf_outlined,
+                                  color: AppColors.electricCyan,
+                                ),
+                                label: Text(
+                                  AppStrings.tr(isAr, 'تقرير PDF', 'PDF Report'),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _exportProjectExcel(p),
+                                icon: const Icon(
+                                  Icons.table_view_outlined,
+                                  color: AppColors.statusSafe,
+                                ),
+                                label: Text(
+                                  AppStrings.tr(
+                                    isAr,
+                                    'تصدير Excel',
+                                    'Export Excel',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
     );
   }
 

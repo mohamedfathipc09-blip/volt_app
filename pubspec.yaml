@@ -48,6 +48,7 @@ flutter:
   # ✅ تفعيل مجلد الأصول (Assets)
   assets:
     - assets/icon/
+    - assets/data/elevator_faults.json
 
 # ✅ إعدادات توليد أيقونة التطبيق
 flutter_launcher_icons:

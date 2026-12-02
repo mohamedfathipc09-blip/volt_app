@@ -14,19 +14,14 @@ class ProfileSettingsScreen extends ConsumerStatefulWidget {
 
 class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   bool _isRegisterMode = false;
-  final _nameCtrl = TextEditingController(text: 'م. محمد - مهندس كهرباء');
-  final _emailCtrl = TextEditingController(text: 'engineer@volt-app.com');
-  final _passCtrl = TextEditingController(text: '••••••••');
-  bool _offlinePackDownloaded = true;
-  double _defaultVoltage = 400.0;
-  double _defaultFreq = 50.0;
+  final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  bool _offlinePackDownloaded = false;
+  double? _defaultVoltage;
+  double? _defaultFreq;
 
-  final List<String> _calcHistory = [
-    'Cable Sizing: 100A, 80m ➔ 35 mm² Cu/XLPE (ΔV = 1.98%)',
-    'Motor Calc: 30 kW, 400V ➔ FLC = 53.6 A (Star-Delta)',
-    'Load Distribution: MDB-01 Auto-Balanced (Unbalance = 4.2%)',
-    'Power Factor: 250 kW (0.74 ➔ 0.95) ➔ 150 kVAR Bank',
-  ];
+  final List<String> _calcHistory = [];
 
   @override
   void dispose() {
@@ -77,7 +72,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    sync.currentUserName ?? 'Electrical Engineer',
+                                    sync.currentUserName ??
+                                        AppStrings.tr(isAr, 'مستخدم', 'User'),
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold, fontSize: 16),
                                   ),
@@ -290,6 +286,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                       Expanded(
                         child: DropdownButtonFormField<double>(
                           initialValue: _defaultVoltage,
+                          hint: Text(AppStrings.tr(
+                              isAr, 'اختر الجهد', 'Select Voltage')),
                           decoration: InputDecoration(
                             labelText: AppStrings.tr(
                                 isAr, 'الجهد الافتراضي', 'Default Voltage'),
@@ -301,7 +299,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                                 value: 380.0, child: Text('380/220 V')),
                           ],
                           onChanged: (v) {
-                            if (v != null) setState(() => _defaultVoltage = v);
+                            setState(() => _defaultVoltage = v);
                           },
                         ),
                       ),
@@ -309,6 +307,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                       Expanded(
                         child: DropdownButtonFormField<double>(
                           initialValue: _defaultFreq,
+                          hint: Text(AppStrings.tr(
+                              isAr, 'اختر التردد', 'Select Frequency')),
                           decoration: InputDecoration(
                             labelText: AppStrings.tr(
                                 isAr, 'التردد الافتراضي', 'Default Frequency'),
@@ -318,7 +318,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                             DropdownMenuItem(value: 60.0, child: Text('60 Hz')),
                           ],
                           onChanged: (v) {
-                            if (v != null) setState(() => _defaultFreq = v);
+                            setState(() => _defaultFreq = v);
                           },
                         ),
                       ),

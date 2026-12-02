@@ -3,17 +3,12 @@ import '../models/calculation_result.dart';
 import 'general_electrical_calc.dart';
 import 'voltage_drop_calc.dart';
 
-enum CableInsulation { xlpe90C, pvc70C }
-
-enum CableCoreConfig { singleCore, multiCore }
-
-enum InstallationMethod {
-  conduitInWallB1,   // داخل مواسير في الجدار أو على السطح (Method B1/B2)
-  clippedDirectC,    // مثبت مباشرة على السطح (Method C)
-  undergroundDuctD1, // مدفون تحت الأرض في مواسير أو خندق (Method D1/D2)
-  cableTrayE,        // على حوامل كابلات مثقبة (Method E)
-  cableLadderF,      // على حوامل كابلات سلمية (Method F) - تبريد أفضل
-}
+export 'voltage_drop_calc.dart'
+    show
+        CableInsulation,
+        CableCoreConfig,
+        InstallationMethod,
+        ConductorMaterial;
 
 class CableSizingInput {
   final CircuitSystemType systemType;
@@ -28,26 +23,28 @@ class CableSizingInput {
   final double ambientTempC;
   final int groupedCircuitsCount;
   final double powerFactor;
+  final double frequencyHz;
   final double maxVoltageDropPercent;
   final double prospectiveIscKa;
   final double faultClearingTimeSec;
 
   const CableSizingInput({
-    this.systemType = CircuitSystemType.threePhaseAc,
+    required this.systemType,
     required this.loadCurrentA,
-    this.voltageV = 400.0,
+    required this.voltageV,
     required this.cableLengthM,
-    this.material = ConductorMaterial.copper,
-    this.insulation = CableInsulation.xlpe90C,
-    this.coreConfig = CableCoreConfig.multiCore,
-    this.isArmored = true,
-    this.installMethod = InstallationMethod.cableTrayE,
-    this.ambientTempC = 40.0,
-    this.groupedCircuitsCount = 1,
-    this.powerFactor = 0.85,
-    this.maxVoltageDropPercent = 3.0,
-    this.prospectiveIscKa = 10.0,
-    this.faultClearingTimeSec = 0.2,
+    required this.material,
+    required this.insulation,
+    required this.coreConfig,
+    required this.isArmored,
+    required this.installMethod,
+    required this.ambientTempC,
+    required this.groupedCircuitsCount,
+    required this.powerFactor,
+    required this.frequencyHz,
+    required this.maxVoltageDropPercent,
+    required this.prospectiveIscKa,
+    required this.faultClearingTimeSec,
   });
 }
 
@@ -85,86 +82,104 @@ class CableSizingResult {
     required this.selectionGoverningReasonEn,
     required this.report,
   });
+
+  factory CableSizingResult.invalid(String errorAr, String errorEn) {
+    return CableSizingResult(
+      recommendedSizeMm2: 0,
+      baseAmpacityIz0: 0,
+      deratedAmpacityIz: 0,
+      totalDeratingFactor: 0,
+      tempFactorCa: 0,
+      groupingFactorCg: 0,
+      installFactorCi: 0,
+      minSizeByCurrentMm2: 0,
+      minSizeByVoltageDropMm2: 0,
+      minSizeByShortCircuitMm2: 0,
+      voltageDropDetails: VoltageDropOutput.invalid(errorAr, errorEn),
+      isSelectionValid: false,
+      selectionGoverningReasonAr: errorAr,
+      selectionGoverningReasonEn: errorEn,
+      report: CalculationResult.error(errorAr, errorEn),
+    );
+  }
 }
 
 class CableSizingEngine {
-  // سعات التحميل المرجعية (Base Ampacity Iz0 @ 30°C Method C - Cu XLPE 3-Phase)
-  static final Map<double, double> _baseCuXlpeAmpacity = {
-    1.5: 24, 2.5: 33, 4.0: 45, 6.0: 58, 10.0: 80,
-    16.0: 107, 25.0: 138, 35.0: 171, 50.0: 209, 70.0: 269,
-    95.0: 328, 120.0: 382, 150.0: 441, 185.0: 506,
-    240.0: 599, 300.0: 693,
-  };
-
-  static double _getBaseAmpacity(
-    double mm2,
-    ConductorMaterial mat,
-    CableInsulation ins,
-    CableCoreConfig core,
-  ) {
-    double base = _baseCuXlpeAmpacity[mm2] ?? 24.0;
-    // تصحيح نوع العزل (PVC 70°C أقل سعة من XLPE 90°C)
-    if (ins == CableInsulation.pvc70C) base *= 0.82;
-    // تصحيح المعدن (الألومنيوم ~ 0.78 من النحاس)
-    if (mat == ConductorMaterial.aluminum) base *= 0.78;
-    // الكابلات أحادية القلب في الهواء الطلق لها تبريد أفضل بقليل
-    if (core == CableCoreConfig.singleCore) base *= 1.06;
-    return base;
-  }
-
-  static double _getTempDeratingFactor(double tempC, CableInsulation ins) {
-    if (ins == CableInsulation.xlpe90C) {
-      if (tempC <= 30) return 1.00;
-      if (tempC <= 35) return 0.96;
-      if (tempC <= 40) return 0.91;
-      if (tempC <= 45) return 0.87;
-      if (tempC <= 50) return 0.82;
-      return 0.76; // 55°C+
-    } else {
-      // PVC 70°C
-      if (tempC <= 30) return 1.00;
-      if (tempC <= 35) return 0.94;
-      if (tempC <= 40) return 0.87;
-      if (tempC <= 45) return 0.79;
-      if (tempC <= 50) return 0.71;
-      return 0.61;
-    }
-  }
-
-  static double _getGroupingFactor(int count) {
-    if (count <= 1) return 1.00;
-    if (count == 2) return 0.80;
-    if (count == 3) return 0.70;
-    if (count == 4) return 0.65;
-    if (count <= 6) return 0.57;
-    return 0.52;
-  }
-
-  static double _getInstallationFactor(InstallationMethod method, bool isArmored) {
-    switch (method) {
-      case InstallationMethod.cableTrayE:
-        return 1.00; // حامل مثقب
-      case InstallationMethod.cableLadderF:
-        return 1.03; // حامل سلمي (تبريد أفضل قليلاً)
-      case InstallationMethod.clippedDirectC:
-        return 0.95;
-      case InstallationMethod.conduitInWallB1:
-        return 0.82;
-      case InstallationMethod.undergroundDuctD1:
-        return isArmored ? 0.86 : 0.80;
-    }
-  }
-
   static CableSizingResult sizeCable(
     CableSizingInput input, {
     String standardCode = 'IEC 60364-5-52',
   }) {
-    final ca = _getTempDeratingFactor(input.ambientTempC, input.insulation);
-    final cg = _getGroupingFactor(input.groupedCircuitsCount);
-    final ci = _getInstallationFactor(input.installMethod, input.isArmored);
+    final bool isDc = input.systemType == CircuitSystemType.dc;
+
+    // 1. التحقق الصارم من المدخلات
+    if (input.loadCurrentA <= 0) {
+      return CableSizingResult.invalid(
+        'يجب أن يكون تيار الحمل (A) أكبر من الصفر.',
+        'Load current (A) must be greater than zero.',
+      );
+    }
+    if (input.voltageV <= 0) {
+      return CableSizingResult.invalid(
+        'يجب أن يكون الجهد (V) أكبر من الصفر.',
+        'Voltage (V) must be greater than zero.',
+      );
+    }
+    if (input.cableLengthM <= 0) {
+      return CableSizingResult.invalid(
+        'يجب أن يكون طول الكابل (m) أكبر من الصفر.',
+        'Cable length (m) must be greater than zero.',
+      );
+    }
+    if (!isDc && (input.powerFactor <= 0 || input.powerFactor > 1.0)) {
+      return CableSizingResult.invalid(
+        'معامل القدرة (PF) يجب أن يكون أكبر من 0 ولا يتجاوز 1.0.',
+        'Power factor (PF) must be in (0, 1.0].',
+      );
+    }
+    if (!isDc && input.frequencyHz <= 0) {
+      return CableSizingResult.invalid(
+        'يجب أن يكون التردد (Hz) أكبر من الصفر.',
+        'Frequency (Hz) must be greater than zero.',
+      );
+    }
+    if (input.maxVoltageDropPercent <= 0 || input.maxVoltageDropPercent > 20.0) {
+      return CableSizingResult.invalid(
+        'حد هبوط الجهد المسموح (%) يجب أن يكون بين 0 و 20%.',
+        'Max voltage drop (%) must be in (0, 20].',
+      );
+    }
+    if (input.groupedCircuitsCount < 1) {
+      return CableSizingResult.invalid(
+        'عدد الدوائر المجمعة يجب أن يكون 1 على الأقل.',
+        'Grouped circuits count must be at least 1.',
+      );
+    }
+    if (input.prospectiveIscKa <= 0 || input.faultClearingTimeSec <= 0) {
+      return CableSizingResult.invalid(
+        'تيار القصر (kA) وزمن الفصل (s) يجب أن يكونا أكبر من الصفر.',
+        'Prospective short-circuit current (kA) and clearing time (s) must be > 0.',
+      );
+    }
+    final maxTempLimit = input.insulation == CableInsulation.xlpe90C ? 85.0 : 65.0;
+    if (input.ambientTempC < -20.0 || input.ambientTempC > maxTempLimit) {
+      return CableSizingResult.invalid(
+        'درجة الحرارة المحيطة (${input.ambientTempC}°C) خارج النطاق الآمن للعزل المختار.',
+        'Ambient temperature (${input.ambientTempC}°C) is outside safe range for selected insulation.',
+      );
+    }
+
+    final ca = CableAmpacityHelper.getTempDeratingFactor(
+      input.ambientTempC,
+      input.insulation,
+    );
+    final cg = CableAmpacityHelper.getGroupingFactor(input.groupedCircuitsCount);
+    final ci = CableAmpacityHelper.getInstallationFactor(
+      input.installMethod,
+      input.isArmored,
+    );
     final totalDerating = ca * cg * ci;
 
-    // 1. حساب أقل مقطع لتحمل تيار القصر الحراري (Adiabatic Equation: S = Isc * sqrt(t) / k)
+    // 2. أقل مقطع لتحمل تيار القصر الحراري (Adiabatic: S = Isc × √t / k)
     double kFactor = 143.0; // Cu XLPE
     if (input.material == ConductorMaterial.copper &&
         input.insulation == CableInsulation.pvc70C) {
@@ -190,8 +205,12 @@ class CableSizingEngine {
         sizeBySc = s;
       }
 
-      final iz0 = _getBaseAmpacity(
-          s, input.material, input.insulation, input.coreConfig);
+      final iz0 = CableAmpacityHelper.getBaseAmpacity(
+        s,
+        input.material,
+        input.insulation,
+        input.coreConfig,
+      );
       final iz = iz0 * totalDerating;
       if (sizeByCurrent == null && iz >= input.loadCurrentA) {
         sizeByCurrent = s;
@@ -205,18 +224,27 @@ class CableSizingEngine {
           cableLengthM: input.cableLengthM,
           cableSizeMm2: s,
           material: input.material,
+          insulation: input.insulation,
+          coreConfig: input.coreConfig,
+          installMethod: input.installMethod,
+          isArmored: input.isArmored,
+          ambientTempC: input.ambientTempC,
+          groupedCircuitsCount: input.groupedCircuitsCount,
           powerFactor: input.powerFactor,
+          frequencyHz: input.frequencyHz,
           maxAllowedDropPercent: input.maxVoltageDropPercent,
         ),
+        standardCode: standardCode,
       );
-      if (sizeByVd == null && vdCheck.isCompliant) {
+      if (sizeByVd == null && vdCheck.isVoltageDropCompliant) {
         sizeByVd = s;
       }
     }
 
-    final sCurrent = sizeByCurrent ?? 300.0;
-    final sVd = sizeByVd ?? 300.0;
-    final sSc = sizeBySc ?? 1.5;
+    final maxStd = VoltageDropCalc.standardCrossSections.last;
+    final sCurrent = sizeByCurrent ?? maxStd;
+    final sVd = sizeByVd ?? maxStd;
+    final sSc = sizeBySc ?? maxStd;
 
     // المقطع المختار هو الأكبر بين الفحوصات الثلاثة الإلزامية
     final recommendedMm2 = [sCurrent, sVd, sSc].reduce(math.max);
@@ -235,7 +263,7 @@ class CableSizingEngine {
           'Upgraded to ${recommendedMm2.toStringAsFixed(1)} mm² for Short-Circuit Thermal Withstand (${input.prospectiveIscKa} kA).';
     }
 
-    final finalIz0 = _getBaseAmpacity(
+    final finalIz0 = CableAmpacityHelper.getBaseAmpacity(
       recommendedMm2,
       input.material,
       input.insulation,
@@ -251,34 +279,47 @@ class CableSizingEngine {
         cableLengthM: input.cableLengthM,
         cableSizeMm2: recommendedMm2,
         material: input.material,
+        insulation: input.insulation,
+        coreConfig: input.coreConfig,
+        installMethod: input.installMethod,
+        isArmored: input.isArmored,
+        ambientTempC: input.ambientTempC,
+        groupedCircuitsCount: input.groupedCircuitsCount,
         powerFactor: input.powerFactor,
+        frequencyHz: input.frequencyHz,
         maxAllowedDropPercent: input.maxVoltageDropPercent,
       ),
       standardCode: standardCode,
     );
 
-    final isValid = finalIz >= input.loadCurrentA && finalVd.isCompliant;
-    final warnings = <EngineWarning>[];
+    final isValid = finalIz >= input.loadCurrentA &&
+        finalVd.isVoltageDropCompliant &&
+        recommendedMm2 >= minShortCircuitArea;
 
+    final warnings = <EngineWarning>[];
     if (!isValid) {
-      warnings.add(EngineWarning(
-        code: 'PARALLEL_CABLES_NEEDED',
-        isCritical: true,
-        messageAr:
-            'الحمل أو المسافة كبيران جداً لمسار كابل واحد (300 mm²)؛ يلزم استخدام كابلات على التوازي (Parallel Feeders).',
-        messageEn:
-            'Load or distance exceeds a single 300 mm² cable; use parallel cables per phase.',
-      ));
+      warnings.add(
+        const EngineWarning(
+          code: 'PARALLEL_CABLES_NEEDED',
+          isCritical: true,
+          messageAr:
+              'الحمل أو المسافة أو تيار القصر يتجاوز قدرة كابل منفرد (300 mm²)؛ يلزم استخدام كابلات على التوازي (Parallel Feeders).',
+          messageEn:
+              'Load, distance, or short-circuit withstand exceeds a single 300 mm² cable; use parallel cables per phase.',
+        ),
+      );
     }
 
     if (input.material == ConductorMaterial.aluminum && recommendedMm2 < 16.0) {
-      warnings.add(EngineWarning(
-        code: 'AL_MIN_SIZE',
-        messageAr:
-            'تنبيه قياسي (IEC 60364-5-52): لا يُنصح باستخدام كابلات ألومنيوم بمقطع أقل من 16 mm² في دوائر القوى.',
-        messageEn:
-            'Standard Notice (IEC 60364-5-52): Aluminum conductors below 16 mm² are generally not recommended for power circuits.',
-      ));
+      warnings.add(
+        const EngineWarning(
+          code: 'AL_MIN_SIZE',
+          messageAr:
+              'تنبيه قياسي (IEC 60364-5-52): لا يُنصح باستخدام كابلات ألومنيوم بمقطع أقل من 16 mm² في دوائر القوى.',
+          messageEn:
+              'Standard Notice (IEC 60364-5-52): Aluminum conductors below 16 mm² are generally not recommended for power circuits.',
+        ),
+      );
     }
 
     final steps = <CalculationStep>[
@@ -297,7 +338,7 @@ class CableSizingEngine {
         substitution:
             '${input.loadCurrentA.toStringAsFixed(1)} / ${totalDerating.toStringAsFixed(3)}',
         resultWithUnit:
-            '${(input.loadCurrentA / totalDerating).toStringAsFixed(1)} A  ➔  ($sCurrent mm²)',
+            '${(input.loadCurrentA / totalDerating).toStringAsFixed(1)} A  →  ($sCurrent mm²)',
       ),
       CalculationStep(
         titleAr: 'فحص تحمل القصر الكهربائي الحراري (Adiabatic Check)',
@@ -306,13 +347,14 @@ class CableSizingEngine {
         substitution:
             '(${(input.prospectiveIscKa * 1000).toStringAsFixed(0)} × √${input.faultClearingTimeSec}) / ${kFactor.toStringAsFixed(0)}',
         resultWithUnit:
-            '${minShortCircuitArea.toStringAsFixed(2)} mm²  ➔  ($sSc mm²)',
+            '${minShortCircuitArea.toStringAsFixed(2)} mm²  →  ($sSc mm²)',
       ),
       CalculationStep(
         titleAr: 'فحص هبوط الجهد للمقطع المختار ($recommendedMm2 mm²)',
         titleEn: 'Voltage Drop Verification ($recommendedMm2 mm²)',
         formulaUsed: 'ΔV% ≤ ${input.maxVoltageDropPercent}%',
-        substitution: '${finalVd.dropVolts.toStringAsFixed(2)} V',
+        substitution:
+            '${finalVd.dropVolts.toStringAsFixed(2)} V (X = ${finalVd.reactanceOhmPerKm.toStringAsFixed(3)} Ω/km)',
         resultWithUnit:
             '${finalVd.dropPercent.toStringAsFixed(2)}% (Loss: ${finalVd.powerLossKw.toStringAsFixed(2)} kW)',
       ),
@@ -324,6 +366,7 @@ class CableSizingEngine {
       structuredWarnings: warnings,
       warningsAr: warnings.map((w) => w.messageAr).toList(),
       warningsEn: warnings.map((w) => w.messageEn).toList(),
+      assumptions: finalVd.report.assumptions,
       standardRef: standardCode,
       standardReferenceDetails: StandardReference(
         code: standardCode,

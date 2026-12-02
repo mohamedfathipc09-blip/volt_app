@@ -112,6 +112,14 @@ class HomeScreen extends ConsumerWidget {
         glowColor: const Color(0xFF38BDF8),
         route: '/troubleshooting',
       ),
+      _ReferenceCardItem(
+        titleAr: 'أعطال المصاعد',
+        titleEn: 'Elevator Faults',
+        illustrationType: _ToolIllustrationType.elevatorFaults,
+        gradientColors: const [Color(0xFF14214F), Color(0xFF091334)],
+        glowColor: const Color(0xFFFFB300),
+        route: '/elevator-faults',
+      ),
     ];
 
     return Container(
@@ -475,6 +483,7 @@ enum _ToolIllustrationType {
   powerFactor,
   earthing,
   troubleshooting,
+  elevatorFaults,
 }
 
 class _ReferenceCardItem {
@@ -1020,6 +1029,49 @@ class _Tool3DIllustrationPainter extends CustomPainter {
             ..color = const Color(0xFF00E5FF)
             ..strokeWidth = 2.2
             ..strokeCap = StrokeCap.round,
+        );
+        break;
+
+      case _ToolIllustrationType.elevatorFaults:
+        final shaftRect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: c, width: 32, height: 48),
+          const Radius.circular(6),
+        );
+        canvas.drawRRect(
+          shaftRect,
+          Paint()..color = const Color(0xFF0F172A),
+        );
+        canvas.drawRRect(
+          shaftRect,
+          Paint()
+            ..color = const Color(0xFF38BDF8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8,
+        );
+        final carRect = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(c.dx, c.dy + 2), width: 20, height: 22),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(
+          carRect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+            ).createShader(carRect.outerRect),
+        );
+        canvas.drawLine(
+          Offset(c.dx, c.dy - 9),
+          Offset(c.dx, c.dy + 13),
+          Paint()
+            ..color = const Color(0xFF082F49)
+            ..strokeWidth = 1.6,
+        );
+        canvas.drawCircle(
+          Offset(c.dx + 11, c.dy - 17),
+          5.0,
+          Paint()..color = const Color(0xFFFFB300),
         );
         break;
 

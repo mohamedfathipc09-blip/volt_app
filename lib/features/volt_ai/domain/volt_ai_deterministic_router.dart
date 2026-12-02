@@ -1,9 +1,8 @@
 import '../../../engineering_engine/calculators/cable_sizing_engine.dart';
 import '../../../engineering_engine/calculators/motor_calc_engine.dart';
 import '../../../engineering_engine/calculators/power_factor_engine.dart';
-import '../../../engineering_engine/calculators/voltage_drop_calc.dart';
 import '../../../engineering_engine/models/calculation_result.dart';
-
+import '../../../engineering_engine/calculators/general_electrical_calc.dart';
 class VoltAiResponseMessage {
   final bool isUser;
   final String summaryText;
@@ -206,6 +205,7 @@ class VoltAiDeterministicRouter {
 
       final cableOut = CableSizingEngine.sizeCable(
         CableSizingInput(
+          systemType: CircuitSystemType.threePhaseAc,
           loadCurrentA: currentA,
           cableLengthM: lengthM,
           voltageV: 400.0,
@@ -213,6 +213,14 @@ class VoltAiDeterministicRouter {
           groupedCircuitsCount: 1,
           material: ConductorMaterial.copper,
           insulation: CableInsulation.xlpe90C,
+          coreConfig: CableCoreConfig.multiCore,
+          isArmored: true,
+          installMethod: InstallationMethod.cableTrayE,
+          powerFactor: 0.85,
+          frequencyHz: 50.0,
+          maxVoltageDropPercent: 3.0,
+          prospectiveIscKa: 10.0,
+          faultClearingTimeSec: 0.2,
         ),
         standardCode: activeStandard,
       );

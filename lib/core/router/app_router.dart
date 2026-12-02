@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart'; // ✅ لفتح تطبيق البريد
-
 import '../../features/auth_profile/presentation/profile_settings_screen.dart';
 import '../../features/cable_sizing/presentation/cable_sizing_screen.dart';
 import '../../features/earthing/presentation/earthing_screen.dart';
@@ -16,6 +15,7 @@ import '../../features/projects/presentation/projects_screen.dart';
 import '../../features/protection/presentation/protection_screen.dart';
 import '../../features/reference_library/presentation/reference_library_screen.dart';
 import '../../features/transformers/presentation/transformers_screen.dart';
+import '../../features/troubleshooting/presentation/elevator_faults_page.dart';
 import '../../features/troubleshooting/presentation/troubleshooting_screen.dart';
 import '../../features/unit_converter/presentation/unit_converter_screen.dart';
 import '../../features/volt_ai/presentation/volt_ai_screen.dart';
@@ -26,7 +26,7 @@ import '../localization/app_localizations.dart';
 final GlobalKey<ScaffoldState> voltRootScaffoldKey = GlobalKey<ScaffoldState>();
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+    return GoRouter(
     initialLocation: '/',
     routes: [
       StatefulShellRoute.indexedStack(
@@ -52,6 +52,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(path: 'earthing', builder: (context, state) => const EarthingScreen()),
                   GoRoute(path: 'plc-control', builder: (context, state) => const PlcControlScreen()),
                   GoRoute(path: 'troubleshooting', builder: (context, state) => const TroubleshootingScreen()),
+                  GoRoute(path: 'elevator-faults', builder: (context, state) => const ElevatorFaultsPage()),
                   GoRoute(path: 'unit-converter', builder: (context, state) => const UnitConverterScreen()),
                   // ✅ مسار سياسة الخصوصية
                   GoRoute(path: 'privacy', builder: (context, state) => const PlaceholderScreen(title: 'Privacy Policy')),
